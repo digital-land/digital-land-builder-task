@@ -61,14 +61,12 @@ tables = {
     "filter": "pipeline",
     "lookup": "pipeline",
     "expectation": "expectation",
-    "issue": "issues",
     "column-field": "column-field",
     "converted-resource": "converted-resource",
 }
 
 indexes = {
     "source": ["endpoint"],
-    "issue": ["resource", "field", "issue-type"],
     "issue-type": ["severity"],
     "log": ["endpoint", "resource"],
     "resource_dataset": ["resource", "dataset"],

@@ -5,12 +5,18 @@
 import sys
 import logging
 import sqlite3
+from contextlib import closing
+from datetime import datetime, timezone
+
 import pandas as pd
 import os
+import duckdb
 
 indexes = {"provision_summary": ["organisation", "organisation_name", "dataset"]}
 
 PARQUET_PERFORMANCE_DIR = os.getenv("PARQUET_PERFORMANCE_DIR")
+
+ISSUE_CSV_PATH = "issues/issue.csv"
 
 
 def fetch_provision_data(db_path):
@@ -24,20 +30,55 @@ def fetch_provision_data(db_path):
     return df_provsion
 
 
-def fetch_issue_data(db_path):
-    conn = sqlite3.connect(db_path)
+def fetch_issue_data(db_path, issue_csv_path=ISSUE_CSV_PATH):
+    # Small lookup tables still come from digital-land.sqlite3
+    with closing(sqlite3.connect(db_path)) as conn:
+        live_resources = pd.read_sql_query(
+            "select resource from resource where end_date = ''", conn
+        )
+        issue_types = pd.read_sql_query(
+            "select issue_type, severity, responsibility from issue_type", conn
+        )
+
+    # Same as SQLite's strftime('%d-%m-%Y', 'now'), which is UTC
+    today = datetime.now(timezone.utc).strftime("%d-%m-%Y")
+
     query = """
         select
-        count(*) as count_issues, strftime('%d-%m-%Y', 'now') as date,
-        i.issue_type as issue_type, it.severity, it.responsibility, i.dataset, i.resource, i.field
-        from issue i
-        inner join resource r on i.resource = r.resource
-        inner join issue_type it on i.issue_type = it.issue_type
-        where r.end_date = ''
-        group by i.dataset,i.resource,i.issue_type,i.field
+            count(*) as count_issues,
+            ? as date, -- or '{issue_csv_path}'
+            i.issue_type as issue_type,
+            it.severity,
+            it.responsibility,
+            i.dataset,
+            i.resource,
+            i.field
+        from (
+            select
+                coalesce("issue-type", '') as issue_type,
+                coalesce(dataset, '')      as dataset,
+                coalesce(resource, '')     as resource,
+                coalesce(field, '')        as field
+            from read_csv(
+                ?, -- or '{issue_csv_path}'
+                header = true,
+                delim = ',',
+                quote = '"',
+                escape = '"',
+                all_varchar = true,
+                max_line_size = 20000000
+            )
+        ) i
+        inner join live_resources r on i.resource = r.resource
+        inner join issue_types it on i.issue_type = it.issue_type
+        group by i.dataset, i.resource, i.issue_type, i.field,
+                 it.severity, it.responsibility
     """
-    df_issue = pd.read_sql_query(query, conn)
-    return df_issue
+
+    with duckdb.connect() as con:
+        con.register("live_resources", live_resources)
+        con.register("issue_types", issue_types)
+        return con.execute(query, [today, issue_csv_path]).df()
 
 
 def fetch_column_field_data(db_path):
