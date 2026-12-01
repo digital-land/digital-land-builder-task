@@ -4,6 +4,7 @@ click
 click==8.1.8
 csvkit
 datasette
+duckdb
 flake8
 pandas
 pre-commit
