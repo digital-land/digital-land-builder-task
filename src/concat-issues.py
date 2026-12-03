@@ -11,17 +11,6 @@ csv.field_size_limit(10 * 1024 * 1024)
 # Otherwise title-boundary creates 54 Million OSGB issues slowing down the issues table
 EXCLUDED_DATASETS = {"title-boundary"}
 
-ACTIVE_RESOURCES_CSV = "collection/resource.csv"
-
-
-def load_active_resources(path=ACTIVE_RESOURCES_CSV):
-    with open(path, newline="") as f:
-        return {
-            row["resource"]
-            for row in csv.DictReader(f)
-            if not (row.get("end-date") or "").strip()
-        }
-
 
 @click.command()
 @click.option(
@@ -30,12 +19,7 @@ def load_active_resources(path=ACTIVE_RESOURCES_CSV):
 @click.option(
     "--input-dir", default="var/issue/", help="Directory containing issue CSV files"
 )
-@click.option(
-    "--resource-csv",
-    default=ACTIVE_RESOURCES_CSV,
-    help="resource.csv used to keep issues for active (no end-date) resources only",
-)
-def process_issues(issues_dir, input_dir, resource_csv):
+def process_issues(issues_dir, input_dir):
     """Processes issue CSV files and writes output."""
 
     fields = [
@@ -53,8 +37,6 @@ def process_issues(issues_dir, input_dir, resource_csv):
     ]
     os.makedirs(issues_dir, exist_ok=True)
 
-    active = load_active_resources(resource_csv)
-
     # Write to issue.csv
     with open(os.path.join(issues_dir, "issue.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fields)
@@ -67,8 +49,6 @@ def process_issues(issues_dir, input_dir, resource_csv):
             resource = m.group(2)
 
             if pipeline in EXCLUDED_DATASETS:
-                continue
-            if resource not in active:
                 continue
 
             with open(path, newline="") as infile:
