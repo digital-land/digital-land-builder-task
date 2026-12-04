@@ -5,7 +5,9 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def live_datasets(specification_dir, env, config_path="config/pipeline/dataset.csv"):
+def live_datasets(
+    specification_dir, env, config_path="config/pipeline/dataset-config.csv"
+):
     """The datasets the platform builds in `env` and has not retired.
 
     Mirrors is_dataset_available in airflow-dags (dags/utils.py) and
