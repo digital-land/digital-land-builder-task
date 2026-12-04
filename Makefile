@@ -87,7 +87,8 @@ specification::
 	curl -qfsL '$(SOURCE_URL)/specification/main/specification/quality.csv' > specification/quality.csv
 	# config
 	@mkdir -p config/pipeline
-	curl -qfsL '$(SOURCE_URL)/config/main/pipeline/dataset.csv' > config/pipeline/dataset.csv
+	curl -qfsL '$(SOURCE_URL)/config/main/pipeline/dataset-config.csv' > config/pipeline/dataset-config.csv \
+	  || curl -qfsL '$(SOURCE_URL)/config/main/pipeline/dataset.csv' > config/pipeline/dataset-config.csv # this line can be removed when config rename has been merged
 
 init::	specification
 

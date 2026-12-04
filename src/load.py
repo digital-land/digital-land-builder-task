@@ -8,6 +8,7 @@ import logging
 import sqlite3
 
 import pandas as pd
+from dataset_config import load_dataset_config
 from digital_land.package.sqlite import SqlitePackage
 
 PARQUET_SPECIFICATION_DIR = os.getenv("PARQUET_SPECIFICATION_DIR")
@@ -91,6 +92,7 @@ if __name__ == "__main__":
     print("path is: ", path)
     package = SqlitePackage("digital-land", path=path, tables=tables, indexes=indexes)
     package.create()
+    load_dataset_config(path)
 
     conn = sqlite3.connect(path)
 
