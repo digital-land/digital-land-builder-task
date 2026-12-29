@@ -8,8 +8,27 @@ import click
 
 csv.field_size_limit(10 * 1024 * 1024)
 
+DATASET_CONFIG_PATH = "config/pipeline/dataset-config.csv"
+
+# Used until config's dataset-config.csv has an issue-log column.
 # Otherwise title-boundary creates 54 Million OSGB issues slowing down the issues table
-EXCLUDED_DATASETS = {"title-boundary"}
+FALLBACK_EXCLUDED_DATASETS = {"title-boundary"}
+
+
+def excluded_datasets(path=DATASET_CONFIG_PATH):
+    """Datasets whose issues are left out of issue.csv: issue-log is "false" in config.
+
+    A blank issue-log means the issues are included. Falls back to
+    FALLBACK_EXCLUDED_DATASETS if the file or the issue-log column is missing.
+    """
+    try:
+        with open(path, newline="") as f:
+            reader = csv.DictReader(f)
+            if "issue-log" not in (reader.fieldnames or []):
+                return FALLBACK_EXCLUDED_DATASETS
+            return {row["dataset"] for row in reader if row["issue-log"] == "false"}
+    except FileNotFoundError:
+        return FALLBACK_EXCLUDED_DATASETS
 
 
 @click.command()
@@ -19,8 +38,14 @@ EXCLUDED_DATASETS = {"title-boundary"}
 @click.option(
     "--input-dir", default="var/issue/", help="Directory containing issue CSV files"
 )
-def process_issues(issues_dir, input_dir):
+@click.option(
+    "--dataset-config",
+    default=DATASET_CONFIG_PATH,
+    help="config's pipeline/dataset-config.csv, giving each dataset's issue-log setting",
+)
+def process_issues(issues_dir, input_dir, dataset_config):
     """Processes issue CSV files and writes output."""
+    excluded = excluded_datasets(dataset_config)
 
     fields = [
         "resource",
@@ -48,7 +73,7 @@ def process_issues(issues_dir, input_dir):
             pipeline = m.group(1)
             resource = m.group(2)
 
-            if pipeline in EXCLUDED_DATASETS:
+            if pipeline in excluded:
                 continue
 
             with open(path, newline="") as infile:

@@ -45,7 +45,11 @@ def _write_issue_csv(path):
         )
 
 
-def test_excluded_dataset_issues_are_not_written(tmp_path):
+def _run(tmp_path, dataset_config):
+    """Run concat-issues over title-boundary and conservation-area issues.
+
+    Returns the set of pipelines written to issue.csv.
+    """
     module = _load()
     input_dir = tmp_path / "issue"
     resource = "a" * 8
@@ -60,9 +64,50 @@ def test_excluded_dataset_issues_are_not_written(tmp_path):
             str(out),
             "--input-dir",
             str(input_dir),
+            "--dataset-config",
+            str(dataset_config),
         ],
     )
     assert result.exit_code == 0, result.output
 
     rows = list(csv.DictReader(open(out / "issue.csv")))
-    assert {row["pipeline"] for row in rows} == {"conservation-area"}
+    return {row["pipeline"] for row in rows}
+
+
+def _write_config(path, text):
+    path.write_text(text)
+    return path
+
+
+def test_excluded_dataset_issues_are_not_written(tmp_path):
+    config = _write_config(
+        tmp_path / "dataset-config.csv",
+        "dataset,environment,issue-log\n"
+        "title-boundary,production,false\n"
+        "conservation-area,production,\n",
+    )
+    assert _run(tmp_path, config) == {"conservation-area"}
+
+
+def test_blank_issue_log_includes_issues(tmp_path):
+    config = _write_config(
+        tmp_path / "dataset-config.csv",
+        "dataset,environment,issue-log\n"
+        "title-boundary,production,\n"
+        "conservation-area,production,\n",
+    )
+    assert _run(tmp_path, config) == {"title-boundary", "conservation-area"}
+
+
+def test_falls_back_to_old_list_without_issue_log_column(tmp_path):
+    config = _write_config(
+        tmp_path / "dataset-config.csv",
+        "dataset,environment\n"
+        "title-boundary,production\n"
+        "conservation-area,production\n",
+    )
+    assert _run(tmp_path, config) == {"conservation-area"}
+
+
+def test_falls_back_to_old_list_without_config_file(tmp_path):
+    assert _run(tmp_path, tmp_path / "missing.csv") == {"conservation-area"}
